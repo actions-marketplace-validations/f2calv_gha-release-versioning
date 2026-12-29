@@ -1,0 +1,72 @@
+# Shared pre-commit configuration, kept as close to identical as possible across every
+# f2calv repository - only the repo-specific paths in the top-level `exclude` differ.
+#
+# Linting is run manually; the `lint` job in CI is the authoritative gate:
+#   pre-commit run --all-files
+#   pre-commit autoupdate           #refresh the rev: pins below
+#
+# Note: the per-commit git hook is deliberately NOT installed - its cost is fixed
+# interpreter start-up per hook, so a one-file commit pays the same price as a full run.
+# `pre-commit install` therefore installs a cheaper once-per-push hook instead.
+default_install_hook_types: [pre-push]
+
+# Excluded from EVERY hook. Prefer a per-hook `exclude:` when only one hook is noisy, so
+# the file keeps the rest of its checks.
+exclude: |
+  (?x)^(
+    \.editorconfig
+
+  )$
+
+repos:
+- repo: https://github.com/pre-commit/pre-commit-hooks
+  rev: v6.0.0
+  hooks:
+  #structural validation
+  - id: check-xml
+  - id: check-yaml
+    args: [--allow-multiple-documents]
+  - id: check-toml
+  - id: check-merge-conflict
+  - id: check-case-conflict
+  - id: check-added-large-files
+    args: [--maxkb=150]
+  #whitespace hygiene
+  #Note: line endings are owned by .gitattributes (* text=auto eol=lf), which normalises at
+  #the git layer. A mixed-line-ending hook only rewrites worktree bytes git already treats as
+  #identical, so it produces churn on Windows without protecting anything.
+  - id: end-of-file-fixer
+  - id: trailing-whitespace
+- repo: https://gitlab.com/bmares/check-json5
+  rev: v1.0.1
+  hooks:
+  - id: check-json5
+- repo: https://github.com/rbubley/mirrors-prettier
+  rev: v3.10.1
+  hooks:
+  #JSON formatting; indentation and line endings come from .editorconfig. Tool-written
+  #manifests and lockfiles are left to the tools that generate them.
+  - id: prettier
+    types_or: [json]
+    exclude: |
+      (?x)(
+        (^|/)devcontainer-lock\.json$|
+        (^|/)package-lock\.json$|
+        (^|/)\.config/dotnet-tools\.json$
+      )
+- repo: https://github.com/igorshubovych/markdownlint-cli
+  rev: v0.50.1
+  hooks:
+  - id: markdownlint
+    args: ["--disable", "MD013", "--disable", "MD034", "--"]
+#GitHub Actions workflow and composite-action checks.
+- repo: https://github.com/rhysd/actionlint
+  rev: v1.7.12
+  hooks:
+  - id: actionlint
+#Policy (allowed tag pins, disabled audits) lives in .github/zizmor.yml.
+- repo: https://github.com/zizmorcore/zizmor-pre-commit
+  rev: v1.33.1
+  hooks:
+  - id: zizmor
+    args: [--offline, --min-severity, medium]
